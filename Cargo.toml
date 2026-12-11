@@ -12,6 +12,11 @@ edition = "2021"
 name = "Purga"
 path = "src/main.rs"
 
+# Barra de estado de Claude Code: guarda los límites reales del plan para Purga.
+[[bin]]
+name = "purga-linea"
+path = "src/bin/linea.rs"
+
 # Utilidad de compilación: mete el icono y el manifiesto dentro del .exe.
 [[bin]]
 name = "empaquetar"

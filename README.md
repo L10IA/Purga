@@ -21,8 +21,10 @@ Escrito en Rust, sin dependencias aparte de las API de Windows: un ejecutable de
 
 - **Sistema:** RAM, memoria gráfica (de la GPU con más memoria dedicada) y CPU, cada una con su anillo, su historial reciente y el número de procesos. Un clic en esta tarjeta abre el panel de procesos.
 - **Tokens:** una fila por cuenta, agrupadas por herramienta. Un clic despliega la ficha de la cuenta: tokens de hoy, 7 y 30 días, entrada y salida, caché, barras de 14 días y modelo principal.
-  - **ChatGPT · Codex:** el % **real** de los límites de 5 horas y semanal de tu plan, con lo que falta para el reinicio (sale de los `rate_limits` del propio Codex).
-  - **Claude Code y Antigravity:** los tokens de tu **ventana de 5 horas** actual y de los últimos 7 días, como % del límite que configures o, si no pones ninguno, de tu récord.
+  - **ChatGPT · Codex:** el % **real** de los límites de 5 horas y semanal de tu plan, con lo que falta para el reinicio (sale de los `rate_limits` del propio Codex). Cada límite se coloca por la duración de su ventana: en los planes que solo tienen límite semanal, el de 5 h sale como «–».
+  - **Claude Code:** el % **real** de los límites de 5 horas y semanal de tu plan si activas la barra de estado de Purga (ver [% real de Claude](#-real-de-claude-opcional)). Si no, los tokens de tu ventana de 5 horas y de los últimos 7 días, como % del límite que configures o de tu récord.
+  - **Antigravity:** los tokens de tu **ventana de 5 horas** actual y de los últimos 7 días, como % del límite que configures o, si no pones ninguno, de tu récord.
+  - La cifra grande de cada cuenta es el uso de **hoy** y vuelve a 0 a medianoche.
 - La cabecera muestra el total de hoy de todas las cuentas.
 - Arrastra el widget para moverlo. Clic derecho: abrir panel, actualizar tokens, qué mostrar, números exactos, siempre encima, iniciar con Windows, configurar cuentas y salir.
 - Abrir `Purga.exe` cuando ya está en marcha abre el panel en la misma copia, así que el acceso directo del menú Inicio sirve de botón «abrir panel».
@@ -88,6 +90,19 @@ El motor de tokens se comparó con la versión anterior (Tokenmeter en C#, verif
 - El monitor del sistema reutiliza sus búferes y tarda unos 10–16 ms por lectura.
 - Pintado con GDI+ y doble búfer, con escalado por monitor (DPI).
 
+## % real de Claude (opcional)
+
+Claude Code no guarda en disco el % que llevas gastado de tu plan: solo se lo pasa a su barra de estado (el campo `rate_limits`, para planes Pro, Max y Ultra). `purga-linea.exe` hace de barra de estado: guarda esos dos porcentajes y sus horas de reinicio en `%USERPROFILE%\.claude\purga\limites.txt` y Purga los muestra en la cuenta de Claude con la sesión iniciada.
+
+1. Si ya tenías una barra de estado, copia su comando tal cual en `%USERPROFILE%\.claude\purga\linea-original.txt`. `purga-linea` le pasará la misma entrada, así que tu barra se seguirá viendo igual. Si no tenías, no hace falta: mostrará «Claude Code».
+2. En `%USERPROFILE%\.claude\settings.json` pon:
+
+```json
+"statusLine": { "type": "command", "command": "\"C:\\ruta\\a\\Purga\\purga-linea.exe\"" }
+```
+
+El dato llega con la primera respuesta de cada sesión de Claude Code. El archivo va en la carpeta de Claude y no en AppData porque la app de escritorio de Claude aísla lo que se escribe en AppData.
+
 ## Compilar y usar
 
 Necesitas Windows 10/11 y [Rust](https://rustup.rs) (toolchain MSVC o GNU).
@@ -97,7 +112,7 @@ powershell -ExecutionPolicy Bypass -File compilar.ps1
 .\Purga.exe
 ```
 
-`compilar.ps1` pasa las pruebas, compila en modo release, añade el icono y el manifiesto (con `src/bin/empaquetar.rs`) y deja `Purga.exe` en la carpeta; léelo antes de ejecutarlo. `-ExecutionPolicy Bypass` afecta solo a ese comando. Si solo quieres compilar: `cargo build --release`.
+`compilar.ps1` pasa las pruebas, compila en modo release, añade el icono y el manifiesto (con `src/bin/empaquetar.rs`) y deja `Purga.exe` y `purga-linea.exe` en la carpeta; léelo antes de ejecutarlo. `-ExecutionPolicy Bypass` afecta solo a ese comando. Si solo quieres compilar: `cargo build --release`.
 
 ## Configuración (`purga.ini`, junto al exe)
 
@@ -121,12 +136,13 @@ Purga.exe --captura widget.png [--demo] [--expandir]   # pinta el widget en un P
 ## Limitaciones
 
 - La interfaz está solo en español.
-- Claude y Antigravity no guardan su % de límite del plan, así que sus medidores comparan con tu récord o con el límite que configures.
+- Antigravity no guarda su % de límite del plan, así que su medidor compara con tu récord o con el límite que configures. Claude tampoco, salvo con la barra de estado de Purga.
+- La barra de estado de Claude no dice de qué cuenta son los límites: Purga los pone en la cuenta con la sesión iniciada.
 - Grok y otras aplicaciones de chat no están: no guardan los tokens en tu equipo.
 
 ## Privacidad
 
-Purga solo lee archivos locales y nunca abre una conexión de red. De las herramientas de IA lee recuentos de tokens, nombres de modelo, horas y porcentajes de límite. Para distinguir cuentas lee solo el correo o el id de la cuenta con sesión iniciada. Nunca lee ni guarda contraseñas, tokens de acceso, prompts ni respuestas. Más detalle en [SECURITY.md](SECURITY.md).
+Purga solo lee archivos locales y nunca abre una conexión de red. `purga-linea` tampoco: solo guarda dos porcentajes y sus horas de reinicio. De las herramientas de IA lee recuentos de tokens, nombres de modelo, horas y porcentajes de límite. Para distinguir cuentas lee solo el correo o el id de la cuenta con sesión iniciada. Nunca lee ni guarda contraseñas, tokens de acceso, prompts ni respuestas. Más detalle en [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -136,7 +152,7 @@ Purga solo lee archivos locales y nunca abre una conexión de red. De las herram
 
 Purga merges **Tokenmeter** (the token counter, formerly in C#, that lived in this repository) with the old Purga process panel.
 
-- **Widget:** system card (RAM, GPU memory, CPU) and one row per AI account. Codex rows show the real % of your plan's 5-hour and weekly limits; Claude Code and Antigravity rows show your current 5-hour window and last 7 days against the limit you set or your own record. Click a row for details; click the system card to open the process panel. Right-click for the menu.
+- **Widget:** system card (RAM, GPU memory, CPU) and one row per AI account. Codex rows show the real % of your plan's 5-hour and weekly limits (placed by window length). Claude Code rows show the real % too if you set `purga-linea.exe` as Claude Code's status line (it saves `rate_limits` to `%USERPROFILE%\.claude\purga\limites.txt` and passes its input on to the command in `linea-original.txt` there); otherwise, like Antigravity, they show your current 5-hour window and last 7 days against the limit you set or your own record. The big number is today's usage. Click a row for details; click the system card to open the process panel. Right-click for the menu.
 - **Process panel:** sortable by CPU, RAM, dedicated/shared GPU memory and GPU use; grouped by app; search by name or PID; end one or several processes after a confirmation. It never ends critical Windows processes or itself, checks that a PID has not been reused before ending it, and does not walk into `explorer.exe` when ending a process tree.
 - **Accounts:** detected automatically and stored in `purga.ini` (same format as `tokenmeter.ini`; copy it over if you used Tokenmeter). The **Sign in** button starts the official sign-in (`claude auth login`, `codex login`, or the Antigravity app) directly, without a shell, with fixed arguments and a validated e-mail; Purga never sees your password or tokens.
 - **Accuracy:** each Claude message is counted once, Codex totals are taken from running `token_count` deltas with forked sessions skipped, and Antigravity usage is read read-only from its SQLite files. Totals match the previous C# version token for token.

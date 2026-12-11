@@ -25,6 +25,7 @@ Purga is designed to be safe to run on a personal machine:
 - **What it writes:**
   - `purga.ini` next to the executable: settings, plus account names, ids and e-mails.
   - `%LOCALAPPDATA%\Purga\tokens.cache`: token counts, file offsets, and account ids and e-mails.
+  - `%USERPROFILE%\.claude\purga\limites.txt`, only if you use `purga-linea.exe` as Claude Code's status line: the 5-hour and weekly plan percentages and their reset times. `purga-linea` reads the status line JSON from standard input, keeps only `rate_limits`, and passes the same input to the command in `linea-original.txt` (a command you put there yourself) through `cmd /c`.
   - An `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named `Purga`, only if you enable *Start with Windows*.
 
   Delete the first two files to remove all local state.

@@ -25,6 +25,7 @@ mod hora;
 mod json;
 mod motor;
 mod pb;
+pub mod plan_claude;
 mod sesion;
 pub mod sqlite;
 mod vista;

@@ -428,9 +428,9 @@ impl Widget {
         }
 
         let (rs, ry) = (s(34), r.y + s(4));
-        if a.tipo == Tipo::Codex && !a.sin_asignar {
-            self.mini_limite(l, a.primario.as_ref(), r.x + s(150), ry, rs, "5 h", ahora);
-            self.mini_limite(l, a.secundario.as_ref(), r.x + s(192), ry, rs, "sem.", ahora);
+        if plan_real(a) {
+            self.mini_limite(l, a.primario.as_ref(), r.x + s(150), ry, rs, "5 h", ac, ahora);
+            self.mini_limite(l, a.secundario.as_ref(), r.x + s(192), ry, rs, "sem.", ac, ahora);
         } else {
             self.mini_anillo(l, pct_5h(a), r.x + s(150), ry, rs, "5 h", ac, a.limite_5h > 0);
             self.mini_anillo(l, pct_semana(a), r.x + s(192), ry, rs, "sem.", ac, a.limite_semana > 0);
@@ -438,7 +438,12 @@ impl Widget {
         let f = self.letras;
         let vf = if exacto { f.fila_exacta } else { f.fila };
         let total = a.hoy.total();
-        der(l, &num(total, exacto), vf, if total > 0 { TEXT } else { FAINT }, r.derecha() - s(10), r.y + s(if exacto { 10 } else { 7 }));
+        let cifra = num(total, exacto);
+        let ny = r.y + s(if exacto { 10 } else { 7 });
+        der(l, &cifra, vf, if total > 0 { TEXT } else { FAINT }, r.derecha() - s(10), ny);
+        // «hoy» junto a la cifra: se reinicia a medianoche.
+        let ancho = l.medir(&cifra, vf);
+        der(l, "hoy", f.peq, FAINT, r.derecha() - s(10) - ancho - s(4), ny + s(if exacto { 3 } else { 6 }));
         der(l, &format!("7 d  {}", num_corto(a.d7, exacto)), f.peq, MUTED, r.derecha() - s(10), r.y + s(33));
     }
 
@@ -457,7 +462,8 @@ impl Widget {
         centro(l, etq, self.letras.diminuta, FAINT, x + tam / 2, y + tam + self.s(2));
     }
 
-    fn mini_limite(&self, l: &mut Lienzo, lim: Option<&Limite>, x: i32, y: i32, tam: i32, etq: &str, ahora: i64) {
+    #[allow(clippy::too_many_arguments)]
+    fn mini_limite(&self, l: &mut Lienzo, lim: Option<&Limite>, x: i32, y: i32, tam: i32, etq: &str, ac: u32, ahora: i64) {
         let (p, t) = match lim {
             Some(li) => {
                 let p = if li.reinicia > 0 && li.reinicia <= ahora { 0.0 } else { li.pct };
@@ -465,7 +471,7 @@ impl Widget {
             }
             None => (0.0, "–".to_string()),
         };
-        gauge(l, x as f32, y as f32, tam as f32, p, acento(Tipo::Codex), true, self.s(4) as f32 * 0.9);
+        gauge(l, x as f32, y as f32, tam as f32, p, ac, true, self.s(4) as f32 * 0.9);
         centro(l, &t, self.letras.anillo, TEXT, x + tam / 2, y + tam / 2 - self.s(6));
         centro(l, etq, self.letras.diminuta, FAINT, x + tam / 2, y + tam + self.s(2));
     }
@@ -495,9 +501,12 @@ impl Widget {
         let (gy, gs) = (r.y + s(38), s(64));
         let (g1, g2) = (r.x + s(12), r.x + s(12) + gs + s(10));
         let ahora = ahora_unix();
-        if a.tipo == Tipo::Codex && !a.sin_asignar {
-            self.limite(l, a.primario.as_ref(), g1, gy, gs, "5 h", ahora);
-            self.limite(l, a.secundario.as_ref(), g2, gy, gs, "semana", ahora);
+        if plan_real(a) {
+            self.limite(l, a.primario.as_ref(), g1, gy, gs, "5 h", ac, ahora);
+            self.limite(l, a.secundario.as_ref(), g2, gy, gs, "semana", ac, ahora);
+            if a.tipo == Tipo::Claude {
+                txt_w(l, "% real del plan (barra de estado)", f.diminuta, FAINT, g1 + s(2), gy + gs + s(18), s(150));
+            }
         } else {
             let (p5, pw) = (pct_5h(a), pct_semana(a));
             gauge(l, g1 as f32, gy as f32, gs as f32, p5, ac, a.limite_5h > 0, s(6) as f32);
@@ -549,14 +558,15 @@ impl Widget {
         der(l, &visto(a.ultimo, ahora), f.peq, FAINT, r.derecha() - s(12), r.abajo() - s(18));
     }
 
-    fn limite(&self, l: &mut Lienzo, lim: Option<&Limite>, x: i32, y: i32, tam: i32, etq: &str, ahora: i64) {
+    #[allow(clippy::too_many_arguments)]
+    fn limite(&self, l: &mut Lienzo, lim: Option<&Limite>, x: i32, y: i32, tam: i32, etq: &str, ac: u32, ahora: i64) {
         let (p, sub) = match lim {
             None => (0.0, "sin datos".to_string()),
             Some(li) if li.reinicia > 0 && li.reinicia <= ahora => (0.0, "reiniciado".into()),
             Some(li) => (li.pct, if li.reinicia > 0 { format!("en {}", compacto(li.reinicia - ahora)) } else { String::new() }),
         };
         let f = self.letras;
-        gauge(l, x as f32, y as f32, tam as f32, p, acento(Tipo::Codex), true, self.s(6) as f32);
+        gauge(l, x as f32, y as f32, tam as f32, p, ac, true, self.s(6) as f32);
         centro(l, &pct(p), f.pct, TEXT, x + tam / 2, y + tam / 2 - self.s(9));
         centro(l, etq, f.peq, MUTED, x + tam / 2, y + tam - self.s(13));
         centro(l, &sub, f.peq, MUTED, x + tam / 2, y + tam + self.s(3));
@@ -589,6 +599,11 @@ fn gauge(l: &mut Lienzo, x: f32, y: f32, tam: f32, p: f64, ac: u32, avisos: bool
         ac
     };
     l.arco(cx, cy, rad, 135.0, (270.0 * v / 100.0).max(1.5) as f32, grosor, c);
+}
+
+/// Si la cuenta trae límites reales del plan (Codex siempre; Claude si la barra de estado los guardó).
+fn plan_real(a: &Cuenta) -> bool {
+    !a.sin_asignar && (a.tipo == Tipo::Codex || a.primario.is_some() || a.secundario.is_some())
 }
 
 fn txt(l: &mut Lienzo, s: &str, f: HFONT, c: u32, x: i32, y: i32) {

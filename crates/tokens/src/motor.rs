@@ -571,6 +571,11 @@ impl Motor {
                     g.filas.push(av);
                 }
             }
+            if p.tipo == Tipo::Claude {
+                if let Some(l) = crate::plan_claude::leer(&crate::plan_claude::carpeta(Path::new(&cfg.dir_claude))) {
+                    aplicar_plan_claude(&mut g, &l);
+                }
+            }
             g.hoy = g.filas.iter().map(|r| r.hoy.total()).sum();
             v.hoy += g.hoy;
             if !g.filas.is_empty() {
@@ -1030,8 +1035,7 @@ fn procesar_codex(p: &mut Proveedor, st: &mut EstadoArchivo, j: &Json, raiz: usi
         let id = j.texto(lk[0]);
         if id.as_deref().is_none_or(|i| i == "codex") && unix >= a.lim_ts {
             a.lim_ts = unix;
-            a.primario = leer_limite(j, lk[1]);
-            a.secundario = leer_limite(j, lk[2]);
+            (a.primario, a.secundario) = por_ventana(leer_limite(j, lk[1]), leer_limite(j, lk[2]));
             if let Some(plan) = j.texto(lk[3]) {
                 a.plan = Some(plan);
             }
@@ -1078,6 +1082,23 @@ fn procesar_codex(p: &mut Proveedor, st: &mut EstadoArchivo, j: &Json, raiz: usi
     if unix > a.ultimo_evento {
         a.ultimo_evento = unix;
     }
+}
+
+/// Coloca los límites de Codex en (5 h, semana) según la duración de su ventana, no según si
+/// vienen como «primary» o «secondary»: en el plan Pro, «primary» es la semanal y no hay de 5 h.
+/// Una ventana de más de un día cuenta como semanal; sin ventana, se respeta la posición.
+fn por_ventana(primero: Option<Limite>, segundo: Option<Limite>) -> (Option<Limite>, Option<Limite>) {
+    let larga = |l: &Limite| l.ventana_min > 24 * 60;
+    let (mut corto, mut largo) = (None, None);
+    for (l, en_segundo) in [(primero, false), (segundo, true)] {
+        let Some(l) = l else { continue };
+        let a_largo = if l.ventana_min > 0 { larga(&l) } else { en_segundo };
+        let hueco = if a_largo { &mut largo } else { &mut corto };
+        if hueco.is_none() {
+            *hueco = Some(l);
+        }
+    }
+    (corto, largo)
 }
 
 fn leer_limite(j: &Json, at: Option<usize>) -> Option<Limite> {
@@ -1234,6 +1255,16 @@ fn modelo_antigravity(modelos: &mut HashMap<i64, String>, db: &Base, codigo: i64
 }
 
 // ------------------------------------------------------------ vista
+
+/// Pone los límites reales del plan de Claude en la cuenta con la sesión iniciada (o en la única
+/// fila, si no hay cuentas configuradas). Claude Code no dice de qué cuenta son: son de la activa.
+fn aplicar_plan_claude(g: &mut VistaGrupo, l: &crate::plan_claude::LimitesClaude) {
+    let i = g.filas.iter().position(|f| f.activa).or(if g.filas.len() == 1 { Some(0) } else { None });
+    if let Some(f) = i.and_then(|i| g.filas.get_mut(i)) {
+        f.primario = l.cinco_h;
+        f.secundario = l.semana;
+    }
+}
 
 fn hacer_vista(tipo: Tipo, partes: &[&DatosCuenta], clave: &str, nombre: &str, hoy: i64, dias: usize, ahora: i64) -> VistaCuenta {
     let mut v = VistaCuenta::nueva(tipo, format!("{}|{}", tipo as i32, clave), nombre.to_string());

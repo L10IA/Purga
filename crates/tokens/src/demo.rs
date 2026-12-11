@@ -95,7 +95,7 @@ pub fn vista_demo() -> Vista {
     let ahora = ahora_unix();
     let lim = |pct: f64, reinicio: i64| Some(Limite { pct, ventana_min: 0, reinicio });
     let c = vec![
-        fila(Tipo::Claude, "Personal", "claude-sonnet-4-5", 101_400_000, 912_400_000, 214_000_000, ahora - 30, None, None, 1, ahora),
+        fila(Tipo::Claude, "Personal", "claude-sonnet-4-5", 101_400_000, 912_400_000, 214_000_000, ahora - 30, lim(36.0, ahora + 9000), lim(21.0, ahora + 400_000), 1, ahora),
         fila(Tipo::Claude, "Trabajo", "claude-opus-4-1", 38_200_000, 455_000_000, 120_000_000, ahora - 7200, None, None, 2, ahora),
     ];
     let x = vec![

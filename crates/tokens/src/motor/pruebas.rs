@@ -339,3 +339,69 @@ fn antigravity_desde_sqlite() {
     assert!(!leer_db_antigravity(&mut p, &dir.join("no.db"), &mut st, &mut c));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn codex_limites(ts: &str, limites: &str) -> String {
+    format!(
+        r#"{{"timestamp":"{ts}","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":1,"cached_input_tokens":0,"output_tokens":1}}}},"rate_limits":{limites}}}}}"#
+    )
+}
+
+/// Codex ya no pone siempre la ventana de 5 h en «primary»: en Pro, «primary» es la semanal
+/// (10 080 min) y «secondary» viene a null. Cada límite va a su sitio según su ventana.
+#[test]
+fn codex_limites_por_ventana() {
+    let (mut p, mut st, mut c) = (prov(Tipo::Codex), EstadoArchivo::default(), ctx());
+    linea(&mut p, &mut st, &mut c, META);
+    // Pro: solo semanal, en «primary».
+    let pro = r#"{"limit_id":"codex","primary":{"used_percent":22.0,"window_minutes":10080,"resets_at":1797495964},"secondary":null,"plan_type":"pro"}"#;
+    linea(&mut p, &mut st, &mut c, &codex_limites("2026-12-10T08:01:00.000Z", pro));
+    let a = p.cuentas.get("cuenta-1").expect("cuenta");
+    assert_eq!(a.primario, None, "no hay límite de 5 h");
+    assert_eq!(a.secundario, Some(Limite { pct: 22.0, ventana_min: 10080, reinicio: 1_797_495_964 }));
+    assert_eq!(a.plan.as_deref(), Some("pro"));
+
+    // Evento «premium» sin ventanas: no borra lo anterior.
+    let premium = r#"{"limit_id":"premium","primary":null,"secondary":null,"plan_type":"pro"}"#;
+    linea(&mut p, &mut st, &mut c, &codex_limites("2026-12-10T08:02:00.000Z", premium));
+    let a = p.cuentas.get("cuenta-1").expect("cuenta");
+    assert_eq!(a.secundario.map(|l| l.pct), Some(22.0));
+
+    // Plus: 5 h en «primary» y semanal en «secondary» (el formato de siempre).
+    let plus = r#"{"limit_id":"codex","primary":{"used_percent":40.0,"window_minutes":300,"resets_at":1797000000},"secondary":{"used_percent":9.0,"window_minutes":10080,"resets_at":1797400000},"plan_type":"plus"}"#;
+    linea(&mut p, &mut st, &mut c, &codex_limites("2026-12-10T08:03:00.000Z", plus));
+    let a = p.cuentas.get("cuenta-1").expect("cuenta");
+    assert_eq!(a.primario.map(|l| (l.pct, l.ventana_min)), Some((40.0, 300)));
+    assert_eq!(a.secundario.map(|l| (l.pct, l.ventana_min)), Some((9.0, 10080)));
+
+    // Al revés (semanal en «primary», 5 h en «secondary»): también se ordena.
+    let invertido = r#"{"limit_id":"codex","primary":{"used_percent":5.0,"window_minutes":10080,"resets_at":1797400000},"secondary":{"used_percent":70.0,"window_minutes":300,"resets_at":1797000000}}"#;
+    linea(&mut p, &mut st, &mut c, &codex_limites("2026-12-10T08:04:00.000Z", invertido));
+    let a = p.cuentas.get("cuenta-1").expect("cuenta");
+    assert_eq!(a.primario.map(|l| l.pct), Some(70.0));
+    assert_eq!(a.secundario.map(|l| l.pct), Some(5.0));
+}
+
+/// Los límites del plan de Claude no dicen de qué cuenta son: van a la que tiene la sesión.
+#[test]
+fn plan_claude_a_la_cuenta_activa() {
+    let fila = |n: &str, activa: bool| {
+        let mut f = VistaCuenta::nueva(Tipo::Claude, n.into(), n.into());
+        f.activa = activa;
+        f
+    };
+    let l = crate::plan_claude::LimitesClaude {
+        cinco_h: Some(Limite { pct: 23.5, ventana_min: 300, reinicio: 9 }),
+        semana: Some(Limite { pct: 41.0, ventana_min: 10_080, reinicio: 99 }),
+        guardado: 1,
+    };
+    let mut g = VistaGrupo { tipo: Tipo::Claude, nombre: "Claude Code".into(), filas: vec![fila("a", false), fila("b", true)], hoy: 0 };
+    aplicar_plan_claude(&mut g, &l);
+    assert_eq!(g.filas[0].primario, None);
+    assert_eq!(g.filas[1].primario.map(|x| x.pct), Some(23.5));
+    assert_eq!(g.filas[1].secundario.map(|x| x.pct), Some(41.0));
+
+    // Dos cuentas y ninguna activa: no se sabe de cuál son.
+    let mut g = VistaGrupo { tipo: Tipo::Claude, nombre: "Claude Code".into(), filas: vec![fila("a", false), fila("b", false)], hoy: 0 };
+    aplicar_plan_claude(&mut g, &l);
+    assert!(g.filas.iter().all(|f| f.primario.is_none()));
+}
