@@ -11,22 +11,22 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Compile with the .NET Framework csc
-        shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File build.ps1
+      - name: Tests
+        run: cargo test --workspace --locked
 
-      - name: Smoke test (no logs on the runner, demo render)
-        shell: powershell
+      - name: Release build
+        run: cargo build --release --bins --locked
+
+      - name: Smoke test (demo capture, no logs on the runner)
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $p = Start-Process .\Tokenmeter.exe -ArgumentList '--nocache','--dump','usage.tsv' -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or -not (Test-Path usage.tsv)) { throw 'dump failed' }
-          $p = Start-Process .\Tokenmeter.exe -ArgumentList '--snapshot','demo.png','--demo','--lang','en' -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or (Get-Item demo.png).Length -lt 5000) { throw 'snapshot failed' }
+          $p = Start-Process .\target\release\Purga.exe -ArgumentList '--captura','demo.png','--demo' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Get-Item demo.png).Length -lt 5000) { throw 'capture failed' }
           Write-Host 'OK'

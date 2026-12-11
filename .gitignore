@@ -1,10 +1,10 @@
 # Compilado y archivos locales / build output and local files
+/target/
 *.exe
-*.exe.config
 *.pdb
-src/*.ico
+purga.ini
 tokenmeter.ini
+# Configuración de cargo de cada máquina (p. ej. target-dir) / per-machine cargo settings
+/.cargo/
 *.tsv
-*.png.tmp
 /demo.png
-/usage.tsv

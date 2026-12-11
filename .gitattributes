@@ -1,6 +1,7 @@
-# Normaliza finales de línea: código y scripts de Windows en CRLF, imágenes como binario.
+# Normaliza finales de línea: scripts de Windows en CRLF, imágenes e iconos como binario.
 * text=auto
-*.cs   text eol=crlf
+*.rs   text eol=lf
+*.toml text eol=lf
 *.ps1  text eol=crlf
 *.md   text eol=lf
 *.png  binary

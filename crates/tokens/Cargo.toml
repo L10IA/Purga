@@ -1,0 +1,16 @@
+[package]
+name = "tokens"
+version = "3.0.0"
+edition = "2021"
+
+# Motor de tokens (antes Tokenmeter): lee los registros locales de Claude Code, Codex y Antigravity.
+[dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Time", "Win32_System_Environment",
+  "Win32_Storage_FileSystem",
+] }
+
+# Herramienta de comprobación: hace lo mismo que `Tokenmeter.exe --nocache --dump <archivo>`.
+[[bin]]
+name = "volcado_tokens"
+path = "src/bin/volcado_tokens.rs"
