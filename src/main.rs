@@ -6,6 +6,7 @@
 //!   --captura <png>     pinta el widget en un PNG y sale (para revisar el aspecto)
 #![windows_subsystem = "windows"]
 
+mod eleven;
 mod fondo;
 mod formato;
 mod inicio;
@@ -28,6 +29,7 @@ pub struct App {
     pub cfg: Arc<Mutex<tokens::Config>>,
     pub mon: Rc<RefCell<sistema::Monitor>>,
     pub fondo: fondo::Fondo,
+    pub eleven: eleven::Vigia,
 }
 
 thread_local! {
@@ -94,7 +96,17 @@ fn main() {
             motor.escanear(&mut copia);
         }
         let v = vista::desde_motor(&motor.vista());
-        let app = Rc::new(App { cfg: Arc::new(Mutex::new(cfg)), mon: Rc::new(RefCell::new(mon)), fondo: fondo::Fondo::sin_arrancar() });
+        let app = Rc::new(App {
+            cfg: Arc::new(Mutex::new(cfg)),
+            mon: Rc::new(RefCell::new(mon)),
+            fondo: fondo::Fondo::sin_arrancar(),
+            eleven: eleven::Vigia::sin_arrancar(),
+        });
+        if args.iter().any(|a| a == "--demo") {
+            app.eleven.poner(Some(eleven::demo()));
+        } else {
+            app.eleven.leer_una_vez();
+        }
         let ok = widget::captura(app, Some(v), &png, args.iter().any(|a| a == "--expandir"));
         std::process::exit(if ok { 0 } else { 1 });
     }
@@ -127,12 +139,18 @@ fn main() {
     let intervalo = cfg.intervalo_sistema;
     let mut mon = sistema::Monitor::nuevo();
     mon.refrescar();
-    let app = Rc::new(App { cfg: Arc::new(Mutex::new(cfg)), mon: Rc::new(RefCell::new(mon)), fondo: fondo::Fondo::sin_arrancar() });
+    let app = Rc::new(App {
+        cfg: Arc::new(Mutex::new(cfg)),
+        mon: Rc::new(RefCell::new(mon)),
+        fondo: fondo::Fondo::sin_arrancar(),
+        eleven: eleven::Vigia::sin_arrancar(),
+    });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
     widget::registrar_clase();
     let h = widget::crear(app.clone());
     app.fondo.arrancar(app.cfg.clone(), h);
+    app.eleven.arrancar(h);
     widget::arrancar_temporizadores(h, intervalo);
     if con_panel {
         abrir_panel();

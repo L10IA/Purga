@@ -22,7 +22,7 @@ mod cache;
 mod config;
 mod demo;
 mod hora;
-mod json;
+pub mod json;
 mod motor;
 mod pb;
 pub mod plan_claude;

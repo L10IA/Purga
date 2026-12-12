@@ -54,6 +54,7 @@ pub const WM_VISTA: u32 = WM_APP + 1;
 pub const WM_ABRIR_PANEL: u32 = WM_APP + 2;
 const WM_LOGIN_FIN: u32 = WM_APP + 3;
 const WM_INI_CERRADO: u32 = WM_APP + 4;
+pub const WM_ELEVEN: u32 = WM_APP + 5;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const T_SISTEMA: usize = 1;
 const T_RELOJ: usize = 2;
@@ -67,6 +68,11 @@ const M_INICIO: usize = 5;
 const M_SISTEMA: usize = 6;
 const M_CUENTAS: usize = 7;
 const M_SALIR: usize = 8;
+const M_ELEVEN_PEGAR: usize = 9;
+const M_ELEVEN_QUITAR: usize = 10;
+
+/// Color de ElevenLabs.
+const ELEVEN: u32 = 0xFFE58FB5;
 
 #[derive(Clone, Copy)]
 struct Letras {
@@ -122,6 +128,8 @@ enum Zona {
     Sistema,
     Cuenta(String),
     Grupo,
+    GrupoEleven,
+    Eleven,
 }
 
 struct Elem {
@@ -143,6 +151,7 @@ pub struct Widget {
     letras: Letras,
     app: Rc<App>,
     pub vista: Option<Vista>,
+    eleven: Option<crate::eleven::Estado>,
     expandida: Option<String>,
     sobre: Option<String>,
     sobre_sistema: bool,
@@ -184,6 +193,7 @@ impl Widget {
             letras: Letras::crear(dpi),
             app,
             vista: None,
+            eleven: None,
             expandida: None,
             sobre: None,
             sobre_sistema: false,
@@ -237,6 +247,12 @@ impl Widget {
         if !hay {
             y += 40;
         }
+        if self.eleven.is_some() {
+            v.push(Elem { r: Rect::new(PAD, y, W - 2 * PAD, GROUP_H), zona: Zona::GrupoEleven, idx: (0, 0) });
+            y += GROUP_H;
+            v.push(Elem { r: Rect::new(PAD, y, W - 2 * PAD, ROW_H), zona: Zona::Eleven, idx: (0, 0) });
+            y += ROW_H + GAP + 4;
+        }
         (v, y + PAD - GAP)
     }
 
@@ -251,7 +267,7 @@ impl Widget {
 
     fn elem_en(&self, x: i32, y: i32) -> Option<Elem> {
         let (x, y) = ((x as f32 * 96.0 / self.dpi as f32) as i32, (y as f32 * 96.0 / self.dpi as f32) as i32);
-        self.distribuir().0.into_iter().find(|e| !matches!(e.zona, Zona::Grupo) && e.r.contiene(x, y))
+        self.distribuir().0.into_iter().find(|e| !matches!(e.zona, Zona::Grupo | Zona::GrupoEleven) && e.r.contiene(x, y))
     }
 
     pub fn tomar_muestra(&mut self) {
@@ -302,8 +318,9 @@ impl Widget {
 
         let (elems, _) = self.distribuir();
         let vista = self.vista.clone();
+        let eleven = self.eleven.clone();
         if vista.as_ref().map_or(true, |v| v.grupos.is_empty()) {
-            let y = elems.last().map_or(HEADER, |e| e.r.abajo() + GAP);
+            let y = elems.iter().filter(|e| matches!(e.zona, Zona::Sistema)).last().map_or(HEADER, |e| e.r.abajo() + GAP);
             let t = if vista.is_none() { "Contando tokens…" } else { "No se encontraron registros de Claude Code, Codex ni Antigravity." };
             txt(l, t, self.letras.peq, MUTED, s(PAD + 4), s(y + 10));
         }
@@ -311,6 +328,16 @@ impl Widget {
             let r = Rect::new(s(e.r.x), s(e.r.y), s(e.r.w), s(e.r.h));
             match &e.zona {
                 Zona::Sistema => self.pintar_sistema(l, r),
+                Zona::GrupoEleven => {
+                    if let Some(e) = &eleven {
+                        self.pintar_grupo_eleven(l, e, r)
+                    }
+                }
+                Zona::Eleven => {
+                    if let Some(e) = &eleven {
+                        self.pintar_eleven(l, e, r)
+                    }
+                }
                 Zona::Grupo => {
                     if let Some(v) = &vista {
                         self.pintar_grupo(l, &v.grupos[e.idx.0], r)
@@ -445,6 +472,50 @@ impl Widget {
         let ancho = l.medir(&cifra, vf);
         der(l, "hoy", f.peq, FAINT, r.derecha() - s(10) - ancho - s(4), ny + s(if exacto { 3 } else { 6 }));
         der(l, &format!("7 d  {}", num_corto(a.d7, exacto)), f.peq, MUTED, r.derecha() - s(10), r.y + s(33));
+    }
+
+    fn pintar_grupo_eleven(&mut self, l: &mut Lienzo, e: &crate::eleven::Estado, r: Rect) {
+        let k = self.dpi;
+        let s = move |v: i32| esc(v, k);
+        let f = self.letras;
+        txt(l, "ELEVENLABS", f.peq_b, ELEVEN, r.x + s(4), r.y + s(3));
+        if e.leido > 0 {
+            der(l, &format!("leído {}", visto_corto(e.leido, ahora_unix())), f.peq, FAINT, r.derecha() - s(4), r.y + s(3));
+        }
+    }
+
+    /// Fila de ElevenLabs: créditos del periodo (no tokens), con el % usado y el reinicio.
+    fn pintar_eleven(&mut self, l: &mut Lienzo, e: &crate::eleven::Estado, r: Rect) {
+        let k = self.dpi;
+        let s = move |v: i32| esc(v, k);
+        let f = self.letras;
+        let exacto = self.exacto();
+        let ahora = ahora_unix();
+        l.redondo(r, s(9) as f32, CARD);
+        l.redondo(Rect::new(r.x + s(5), r.y + s(12), s(3), r.h - s(24)), s(2) as f32, ELEVEN);
+        let nombre_w = s(132);
+        let nombre = match &e.datos {
+            Some(d) if !d.plan.is_empty() => format!("ElevenLabs {}", plan(&d.plan)),
+            _ => "ElevenLabs".to_string(),
+        };
+        txt_w(l, &nombre, f.nombre, TEXT, r.x + s(14), r.y + s(9), nombre_w);
+        let (sub, color) = match (&e.error, &e.datos) {
+            (Some(err), _) => (err.clone(), DANGER),
+            (None, Some(d)) if d.reinicio > ahora => (format!("créditos · reinicia en {}", compacto(d.reinicio - ahora)), MUTED),
+            (None, Some(_)) => ("créditos".to_string(), MUTED),
+            (None, None) => ("consultando…".to_string(), MUTED),
+        };
+        txt_w(l, &sub, f.peq, color, r.x + s(15), r.y + s(32), nombre_w);
+        let Some(d) = &e.datos else { return };
+        let (rs, ry) = (s(34), r.y + s(4));
+        self.mini_anillo(l, d.pct(), r.x + s(150), ry, rs, &d.periodo, ELEVEN, true);
+        let vf = if exacto { f.fila_exacta } else { f.fila };
+        let cifra = num(d.usados, exacto);
+        let ny = r.y + s(if exacto { 10 } else { 7 });
+        der(l, &cifra, vf, if d.usados > 0 { TEXT } else { FAINT }, r.derecha() - s(10), ny);
+        let ancho = l.medir(&cifra, vf);
+        der(l, "usados", f.peq, FAINT, r.derecha() - s(10) - ancho - s(4), ny + s(if exacto { 3 } else { 6 }));
+        der(l, &format!("de {}", num_corto(d.limite, exacto)), f.peq, MUTED, r.derecha() - s(10), r.y + s(33));
     }
 
     fn boton_login(&mut self, l: &mut Lienzo, a: &Cuenta, b: Rect) {
@@ -863,6 +934,11 @@ unsafe extern "system" fn proc_ventana(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
             crate::abrir_panel();
             return 0;
         }
+        WM_ELEVEN => {
+            con(|w| w.eleven = w.app.eleven.estado());
+            recolocar();
+            return 0;
+        }
         WM_LOGIN_FIN => {
             con(|w| {
                 w.login_ocupado = false;
@@ -925,6 +1001,7 @@ fn menu(h: HWND, x: i32, y: i32) {
     })
     .unwrap_or((false, false, true));
     let al_inicio = inicio::activado();
+    let hay_eleven = crate::eleven::leer_clave().is_some();
     // SAFETY: menú propio, destruido al final.
     let orden = unsafe {
         let m = CreatePopupMenu();
@@ -941,6 +1018,13 @@ fn menu(h: HWND, x: i32, y: i32) {
         item(M_INICIO, "Iniciar con Windows", al_inicio);
         AppendMenuW(m, MF_SEPARATOR, 0, null_mut());
         item(M_CUENTAS, "Configurar cuentas…", false);
+        if hay_eleven {
+            item(M_ELEVEN_PEGAR, "ElevenLabs: cambiar la clave (copiada)", false);
+            item(M_ELEVEN_QUITAR, "ElevenLabs: quitar la clave", false);
+        } else {
+            item(M_ELEVEN_PEGAR, "Añadir ElevenLabs (copia antes la clave)", false);
+        }
+        AppendMenuW(m, MF_SEPARATOR, 0, null_mut());
         item(M_SALIR, "Salir", false);
         SetForegroundWindow(h);
         let o = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, h, null_mut());
@@ -978,12 +1062,49 @@ fn menu(h: HWND, x: i32, y: i32) {
         }
         M_INICIO => inicio::poner(!al_inicio),
         M_CUENTAS => abrir_ini(h),
+        M_ELEVEN_PEGAR => eleven_pegar(h),
+        M_ELEVEN_QUITAR => eleven_quitar(h),
         // SAFETY: ventana propia.
         M_SALIR => unsafe {
             DestroyWindow(h);
         },
         _ => {}
     }
+}
+
+/// Guarda como clave de ElevenLabs lo que haya en el portapapeles (si lo parece) y vacía el portapapeles.
+fn eleven_pegar(h: HWND) {
+    use crate::eleven;
+    let texto = eleven::texto_portapapeles(h).map(|t| t.trim().to_string()).unwrap_or_default();
+    let nota = if !eleven::clave_valida(&texto) {
+        "Copia antes tu clave de API de ElevenLabs"
+    } else if eleven::guardar_clave(&texto) {
+        eleven::vaciar_portapapeles(h);
+        con(|w| w.app.eleven.leer_ya());
+        "ElevenLabs: clave guardada, consultando…"
+    } else {
+        "No se pudo guardar la clave de ElevenLabs"
+    };
+    con(|w| w.nota(nota, 6));
+    recolocar();
+}
+
+fn eleven_quitar(h: HWND) {
+    let t = dibujo::w(
+        "¿Quitar la clave de ElevenLabs de este equipo?\n\nElevenLabs solo enseña la clave al crearla: para volver a añadirla tendrás que tenerla copiada o crear otra.",
+    );
+    let tit = dibujo::w("Purga");
+    // SAFETY: cadenas terminadas en cero; ventana propia.
+    let r = unsafe { MessageBoxW(h, t.as_ptr(), tit.as_ptr(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) };
+    if r != IDYES {
+        return;
+    }
+    let ok = crate::eleven::borrar_clave();
+    con(|w| {
+        w.app.eleven.leer_ya();
+        w.nota(if ok { "ElevenLabs: clave quitada" } else { "No se pudo quitar la clave" }, 5);
+    });
+    recolocar();
 }
 
 /// Abre purga.ini en el Bloc de notas y recarga al cerrarlo.
@@ -1064,7 +1185,9 @@ fn iniciar_sesion(h: HWND, tipo: Tipo, correo: Option<String>) {
 pub fn captura(app: Rc<App>, vista: Option<Vista>, ruta: &str, expandir_primera: bool) -> bool {
     // SAFETY: contexto de pantalla liberado al final.
     let dc = unsafe { GetDC(null_mut()) };
+    let eleven = app.eleven.estado();
     let mut w = Widget::nuevo(null_mut(), 96, app, true);
+    w.eleven = eleven;
     for _ in 0..3 {
         w.tomar_muestra();
     }

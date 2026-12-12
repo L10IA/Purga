@@ -8,3 +8,5 @@ tokenmeter.ini
 /.cargo/
 *.tsv
 /demo.png
+.env
+.env.local

@@ -13,7 +13,11 @@ vulnerabilidades de GitHub (enlace de arriba).
 
 Purga is designed to be safe to run on a personal machine:
 
-- **No network.** It never opens a connection. Everything is read from local files and Windows APIs.
+- **No network, with one opt-in exception.** Everything is read from local files and Windows APIs. The only connection is the optional ElevenLabs credits check:
+  - It exists only after you add an ElevenLabs API key from the widget menu. The key is read from the clipboard (which is then cleared) and stored in Windows Credential Manager as `Purga/ElevenLabs`, never in `purga.ini` or logs.
+  - Every 15 minutes Purga sends `GET https://api.elevenlabs.io/v1/user/subscription` with the key in the `xi-api-key` header, over HTTPS through WinHTTP with Windows' certificate validation. The key is sent to no other host.
+  - From the reply it keeps only the plan name, credits used, credit limit and reset time, in memory.
+  - A key with only the `user_read` permission is enough. *ElevenLabs: quitar la clave* deletes it from Credential Manager.
 - **Read-only access to the AI tools' data.** JSONL logs are opened read-only. Antigravity's SQLite databases are opened read-only through Windows' own `winsqlite3.dll`.
 - **Credential files are read only to identify accounts.** From `~/.codex/auth.json` it keeps only the account id and the e-mail claim from the `id_token`. From `~/.claude.json` and Antigravity's `app_storage.json` it keeps only the signed-in e-mail. Tokens, passwords, prompts and replies are never stored or shown.
 - **The *Sign in* button starts the tool's official sign-in, never its own.**

@@ -4,7 +4,7 @@
 
 **Un widget de escritorio para Windows que te enseña de un vistazo cuánta RAM, memoria gráfica y CPU usas, y cuántos tokens gasta cada una de tus cuentas de IA: Claude Code, ChatGPT/Codex y Antigravity.**
 Un clic abre un panel para ver qué procesos ocupan la memoria y cerrar los que sobran.
-Escrito en Rust, sin dependencias aparte de las API de Windows: un ejecutable de menos de 1 MB que usa unos 25 MB de RAM. Sin claves API y sin red.
+Escrito en Rust, sin dependencias aparte de las API de Windows: un ejecutable de menos de 1 MB que usa unos 25 MB de RAM. Sin red salvo una opción: los créditos de ElevenLabs, si añades tu clave.
 
 [English below](#english)
 
@@ -25,6 +25,7 @@ Escrito en Rust, sin dependencias aparte de las API de Windows: un ejecutable de
   - **Claude Code:** el % **real** de los límites de 5 horas y semanal de tu plan si activas la barra de estado de Purga (ver [% real de Claude](#-real-de-claude-opcional)). Si no, los tokens de tu ventana de 5 horas y de los últimos 7 días, como % del límite que configures o de tu récord.
   - **Antigravity:** los tokens de tu **ventana de 5 horas** actual y de los últimos 7 días, como % del límite que configures o, si no pones ninguno, de tu récord.
   - La cifra grande de cada cuenta es el uso de **hoy** y vuelve a 0 a medianoche.
+  - **ElevenLabs (opcional):** créditos usados del periodo de tu plan, su % y cuándo se reinician. Ver [ElevenLabs](#elevenlabs-opcional).
 - La cabecera muestra el total de hoy de todas las cuentas.
 - Arrastra el widget para moverlo. Clic derecho: abrir panel, actualizar tokens, qué mostrar, números exactos, siempre encima, iniciar con Windows, configurar cuentas y salir.
 - Abrir `Purga.exe` cuando ya está en marcha abre el panel en la misma copia, así que el acceso directo del menú Inicio sirve de botón «abrir panel».
@@ -103,6 +104,15 @@ Claude Code no guarda en disco el % que llevas gastado de tu plan: solo se lo pa
 
 El dato llega con la primera respuesta de cada sesión de Claude Code. El archivo va en la carpeta de Claude y no en AppData porque la app de escritorio de Claude aísla lo que se escribe en AppData.
 
+## ElevenLabs (opcional)
+
+ElevenLabs no guarda en tu equipo lo que llevas gastado, así que es lo único que Purga consulta por internet, y solo si lo activas:
+
+1. En ElevenLabs, crea una clave de API con permiso solo de **leer el usuario** (`user_read`) y cópiala.
+2. Clic derecho en el widget → **Añadir ElevenLabs**. Purga toma la clave del portapapeles, la guarda en el **Administrador de credenciales de Windows** (nunca en `purga.ini`) y vacía el portapapeles.
+
+Cada 15 minutos pide `GET https://api.elevenlabs.io/v1/user/subscription` por HTTPS (WinHTTP, con la validación de certificados de Windows) y muestra plan, créditos usados, total y reinicio. La clave solo se envía a `api.elevenlabs.io`. Para quitarla: clic derecho → **ElevenLabs: quitar la clave**.
+
 ## Compilar y usar
 
 Necesitas Windows 10/11 y [Rust](https://rustup.rs) (toolchain MSVC o GNU).
@@ -142,17 +152,18 @@ Purga.exe --captura widget.png [--demo] [--expandir]   # pinta el widget en un P
 
 ## Privacidad
 
-Purga solo lee archivos locales y nunca abre una conexión de red. `purga-linea` tampoco: solo guarda dos porcentajes y sus horas de reinicio. De las herramientas de IA lee recuentos de tokens, nombres de modelo, horas y porcentajes de límite. Para distinguir cuentas lee solo el correo o el id de la cuenta con sesión iniciada. Nunca lee ni guarda contraseñas, tokens de acceso, prompts ni respuestas. Más detalle en [SECURITY.md](SECURITY.md).
+Purga solo lee archivos locales y no abre ninguna conexión de red, salvo la consulta a `api.elevenlabs.io` si añades una clave de ElevenLabs. `purga-linea` no usa la red: solo guarda dos porcentajes y sus horas de reinicio. De las herramientas de IA lee recuentos de tokens, nombres de modelo, horas y porcentajes de límite. Para distinguir cuentas lee solo el correo o el id de la cuenta con sesión iniciada. Nunca lee ni guarda contraseñas, tokens de acceso, prompts ni respuestas. Más detalle en [SECURITY.md](SECURITY.md).
 
 ---
 
 ## English
 
-**A Windows desktop widget that shows your RAM, GPU memory and CPU at a glance, plus how many tokens each of your AI accounts uses: Claude Code, ChatGPT/Codex and Antigravity.** One click opens a process panel to see what is using memory and close what you don't need. Written in Rust with no dependencies beyond the Windows APIs: one executable under 1 MB, about 25 MB of RAM. No API keys, no network. The interface is in Spanish.
+**A Windows desktop widget that shows your RAM, GPU memory and CPU at a glance, plus how many tokens each of your AI accounts uses: Claude Code, ChatGPT/Codex and Antigravity.** One click opens a process panel to see what is using memory and close what you don't need. Written in Rust with no dependencies beyond the Windows APIs: one executable under 1 MB, about 25 MB of RAM. No network, except an optional ElevenLabs credits check if you add your API key. The interface is in Spanish.
 
 Purga merges **Tokenmeter** (the token counter, formerly in C#, that lived in this repository) with the old Purga process panel.
 
 - **Widget:** system card (RAM, GPU memory, CPU) and one row per AI account. Codex rows show the real % of your plan's 5-hour and weekly limits (placed by window length). Claude Code rows show the real % too if you set `purga-linea.exe` as Claude Code's status line (it saves `rate_limits` to `%USERPROFILE%\.claude\purga\limites.txt` and passes its input on to the command in `linea-original.txt` there); otherwise, like Antigravity, they show your current 5-hour window and last 7 days against the limit you set or your own record. The big number is today's usage. Click a row for details; click the system card to open the process panel. Right-click for the menu.
+- **ElevenLabs (optional):** right-click → *Añadir ElevenLabs* takes an API key (the `user_read` permission is enough) from the clipboard, stores it in Windows Credential Manager and clears the clipboard. Every 15 minutes Purga calls `GET https://api.elevenlabs.io/v1/user/subscription` over HTTPS and shows the plan's credits used, total and reset date. This is Purga's only network access.
 - **Process panel:** sortable by CPU, RAM, dedicated/shared GPU memory and GPU use; grouped by app; search by name or PID; end one or several processes after a confirmation. It never ends critical Windows processes or itself, checks that a PID has not been reused before ending it, and does not walk into `explorer.exe` when ending a process tree.
 - **Accounts:** detected automatically and stored in `purga.ini` (same format as `tokenmeter.ini`; copy it over if you used Tokenmeter). The **Sign in** button starts the official sign-in (`claude auth login`, `codex login`, or the Antigravity app) directly, without a shell, with fixed arguments and a validated e-mail; Purga never sees your password or tokens.
 - **Accuracy:** each Claude message is counted once, Codex totals are taken from running `token_count` deltas with forked sessions skipped, and Antigravity usage is read read-only from its SQLite files. Totals match the previous C# version token for token.
