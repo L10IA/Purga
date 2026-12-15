@@ -289,10 +289,6 @@ impl Monitor {
     pub fn gpu_disponible(&self) -> bool {
         self.gpu.disponible
     }
-    /// % de uso del motor de GPU más ocupado de todas las tarjetas.
-    pub fn gpu_uso_total(&self) -> f32 {
-        self.gpu.uso_total
-    }
     pub fn procesos(&self) -> impl Iterator<Item = &Proceso> {
         self.procesos.values()
     }

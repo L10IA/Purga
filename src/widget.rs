@@ -16,7 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::formato::*;
 use crate::vista::{pct_5h, pct_semana, Cuenta, Grupo, Limite, Tipo, Vista};
-use crate::{inicio, App};
+use crate::App;
 
 // Colores del widget (los de Tokenmeter).
 const BG: u32 = 0xFF111318;
@@ -1000,7 +1000,7 @@ fn menu(h: HWND, x: i32, y: i32) {
         (c.exacto, c.encima, c.mostrar_sistema)
     })
     .unwrap_or((false, false, true));
-    let al_inicio = inicio::activado();
+    let al_inicio = dibujo::inicio::activado("Purga");
     let hay_eleven = crate::eleven::leer_clave().is_some();
     // SAFETY: menú propio, destruido al final.
     let orden = unsafe {
@@ -1060,7 +1060,7 @@ fn menu(h: HWND, x: i32, y: i32) {
             // SAFETY: ventana propia.
             unsafe { SetWindowPos(h, if nuevo { HWND_TOPMOST } else { HWND_NOTOPMOST }, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
         }
-        M_INICIO => inicio::poner(!al_inicio),
+        M_INICIO => dibujo::inicio::poner("Purga", !al_inicio),
         M_CUENTAS => abrir_ini(h),
         M_ELEVEN_PEGAR => eleven_pegar(h),
         M_ELEVEN_QUITAR => eleven_quitar(h),

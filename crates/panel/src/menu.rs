@@ -307,31 +307,6 @@ pub(crate) fn tecla(vk: u16) -> bool {
     hay
 }
 
-/// Pinta el menú abierto en un PNG (para revisar el aspecto).
-pub(crate) fn capturar(ruta: &str) -> bool {
-    MENU.with(|m| {
-        let g = m.borrow();
-        let Some(m) = g.as_ref() else { return false };
-        // SAFETY: contexto de la ventana del menú, liberado al final.
-        let dc = unsafe { GetDC(m.h) };
-        let mut l = Lienzo::nuevo(dc, m.ancho, m.alto, (m.esc * 96.0).round() as u32);
-        m.pintar(&mut l);
-        let ok = l.guardar_png(ruta);
-        // SAFETY: obtenido arriba.
-        unsafe { ReleaseDC(m.h, dc) };
-        ok
-    })
-}
-
-/// Para pruebas: marca la opción `i` como señalada.
-pub(crate) fn senalar(i: usize) {
-    MENU.with(|m| {
-        if let Some(m) = m.borrow_mut().as_mut() {
-            m.hover = Some(i);
-        }
-    });
-}
-
 unsafe extern "system" fn proc_menu(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let x = (lp & 0xFFFF) as i16 as i32;
     let y = ((lp >> 16) & 0xFFFF) as i16 as i32;

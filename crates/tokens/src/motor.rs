@@ -350,6 +350,7 @@ impl Motor {
     }
 
     /// Construye una vista nueva con la configuración dada (p. ej. tras ocultar una cuenta) sin leer nada.
+    #[cfg(test)]
     pub fn vista_con(&mut self, cfg: &Config) -> Vista {
         self.cfg = cfg.clone();
         self.actual = self.construir_vista(cfg);
@@ -586,6 +587,7 @@ impl Motor {
     }
 
     /// Volcado de comprobación en TSV, idéntico al de `Tokenmeter.exe --dump` (saltos de línea `\r\n`).
+    #[cfg(test)]
     pub fn volcado(&self) -> String {
         let ahora = hora::ahora_unix();
         let mut s = String::new();
@@ -1361,6 +1363,7 @@ pub(crate) fn bloques(partes: &[&DatosCuenta], ahora: i64) -> (i64, i64, i64) {
 }
 
 /// Número con el formato de `double.ToString()` de .NET Framework («G» con 15 cifras significativas).
+#[cfg(test)]
 pub(crate) fn numero_net(x: f64) -> String {
     if x.is_nan() {
         return "NaN".into();

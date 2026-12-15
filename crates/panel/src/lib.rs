@@ -191,91 +191,6 @@ pub fn cerrar() {
     }
 }
 
-/// Pinta un fotograma del panel en un PNG del tamaño de la ventana (para revisar el aspecto).
-pub fn capturar(ruta: &str) -> bool {
-    PANEL.with(|c| {
-        let Ok(mut g) = c.try_borrow_mut() else { return false };
-        let Some(p) = g.as_mut() else { return false };
-        let (an, al) = p.tam_cliente();
-        // SAFETY: contexto de pantalla, liberado al final.
-        let dc = unsafe { GetDC(null_mut()) };
-        let ok = {
-            let mut l = Lienzo::nuevo(dc, an, al, p.dpi);
-            p.pintar(&mut l);
-            l.guardar_png(ruta)
-        };
-        // SAFETY: obtenido arriba.
-        unsafe { ReleaseDC(null_mut(), dc) };
-        ok
-    })
-}
-
-/// Pinta el menú contextual abierto en un PNG.
-pub fn capturar_menu(ruta: &str) -> bool {
-    menu::capturar(ruta)
-}
-
-/// Órdenes para el ejemplo de capturas: `gpu`, `ram`, `agrupar:0|1`, `seleccionar:N`,
-/// `desplegar:N`, `buscar:texto`, `foco-busqueda`, `armar`, `menu`, `menu-senalar:N`, `estado:texto`,
-/// `adaptador`, `refrescar`, `muestras:N`.
-#[doc(hidden)]
-pub fn simular(orden: &str) {
-    let menu_en = PANEL.with(|c| {
-        let mut g = c.try_borrow_mut().ok()?;
-        let p = g.as_mut()?;
-        let (o, arg) = orden.split_once(':').unwrap_or((orden, ""));
-        let n: usize = arg.parse().unwrap_or(0);
-        let mut menu_en = None;
-        match o {
-            "gpu" => p.poner_modo(true),
-            "ram" => p.poner_modo(false),
-            "agrupar" => {
-                if p.lista.agrupada != (arg == "1") {
-                    p.alternar_agrupar();
-                }
-            }
-            "seleccionar" => {
-                let e = p.lista.seleccionar(n);
-                p.manejar(e);
-            }
-            "desplegar" => {
-                let e = p.lista.alternar(n);
-                p.manejar(e);
-            }
-            "buscar" => {
-                p.busqueda.limpiar();
-                p.busqueda.insertar(arg);
-                p.busqueda_cambio();
-            }
-            "foco-busqueda" => p.foco = Foco::Busqueda,
-            "armar" => p.armar_o_finalizar(),
-            "menu" => menu_en = p.lista_punto_menu().filter(|_| !p.lista.sel.is_empty()),
-            "estado" => p.poner_estado(arg, tema::OK, 60),
-            "adaptador" => p.adaptador += 1,
-            "refrescar" => p.tick(),
-            "muestras" => {
-                for _ in 0..n {
-                    std::thread::sleep(Duration::from_millis(80));
-                    p.tick();
-                }
-            }
-            _ => {}
-        }
-        p.invalidar();
-        Some(menu_en)
-    });
-    if let Some((x, y)) = menu_en.flatten() {
-        PANEL.with(|c| {
-            if let Some(p) = c.borrow_mut().as_mut() {
-                p.abrir_menu(x, y);
-            }
-        });
-    }
-    if let Some(i) = orden.strip_prefix("menu-senalar:").and_then(|n| n.parse().ok()) {
-        menu::senalar(i);
-    }
-}
-
 // ------------------------------------------------------------------ estado
 
 const CLASE: &str = "PurgaPanel";
@@ -789,10 +704,6 @@ impl Panel {
             }
         }
         self.invalidar();
-    }
-
-    fn lista_punto_menu(&self) -> Option<(i32, i32)> {
-        self.lista.punto_menu()
     }
 
     fn abrir_menu(&mut self, x: i32, y: i32) {

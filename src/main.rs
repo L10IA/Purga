@@ -9,7 +9,6 @@
 mod eleven;
 mod fondo;
 mod formato;
-mod inicio;
 mod vista;
 mod widget;
 

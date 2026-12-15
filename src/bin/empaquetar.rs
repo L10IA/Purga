@@ -1,11 +1,11 @@
 //! Mete el icono, el manifiesto y la ficha de versión dentro del .exe ya compilado.
-//! Uso: empaquetar <programa.exe> <icono.ico>
+//! Uso: empaquetar <programa.exe> <icono.ico> <descripción> <versión, p. ej. 3.0>
 use std::iter::once;
 use windows_sys::Win32::System::LibraryLoader::{BeginUpdateResourceW, EndUpdateResourceW, UpdateResourceW};
 
 const MANIFIESTO: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity version="3.0.0.0" name="Purga" type="win32"/>
+<assemblyIdentity version="{version}.0.0" name="{nombre}" type="win32"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
 <requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"
@@ -24,7 +24,9 @@ const MANIFIESTO_TIPO: u16 = 24;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let [_, exe, ico] = &a[..] else { panic!("uso: empaquetar <programa.exe> <icono.ico>") };
+    let [_, exe, ico, descripcion, numero] = &a[..] else { panic!("uso: empaquetar <programa.exe> <icono.ico> <descripción> <versión>") };
+    let nombre = std::path::Path::new(exe).file_stem().expect("falta el nombre del programa").to_string_lossy().into_owned();
+    let manifiesto = MANIFIESTO.replace("{version}", numero).replace("{nombre}", &nombre);
     let ico = std::fs::read(ico).expect("no se pudo leer el icono");
     let ruta: Vec<u16> = exe.encode_utf16().chain(once(0)).collect();
     // SAFETY: ruta terminada en cero; los búferes viven hasta que vuelve cada llamada.
@@ -47,8 +49,8 @@ fn main() {
             grupo.extend_from_slice(&(i + 1).to_le_bytes());
         }
         pon(GRUPO_ICONO, 1, &grupo);
-        pon(MANIFIESTO_TIPO, 1, MANIFIESTO.as_bytes());
-        pon(VERSION, 1, &version());
+        pon(MANIFIESTO_TIPO, 1, manifiesto.as_bytes());
+        pon(VERSION, 1, &version(&nombre, descripcion, numero));
         assert!(EndUpdateResourceW(h, 0) != 0, "no se pudo guardar: {}", std::io::Error::last_os_error());
     }
     println!("listo: {exe}");
@@ -77,18 +79,21 @@ fn bloque(clave: &str, texto: bool, valor: &[u8], hijos: &[Vec<u8>]) -> Vec<u8> 
     b
 }
 
-fn version() -> Vec<u8> {
-    let ms = 2u32 << 16;
+fn version(nombre: &str, descripcion: &str, numero: &str) -> Vec<u8> {
+    let (mayor, menor) = numero.split_once('.').expect("la versión lleva un punto");
+    let parte = |p: &str| p.parse::<u32>().expect("la versión son dos números");
+    let ms = parte(mayor) << 16 | parte(menor);
+    let archivo = format!("{nombre}.exe");
     let fija: Vec<u8> = [0xFEEF04BD, 0x10000, ms, 0, ms, 0, 0x3F, 0, 0x40004, 1, 0, 0, 0]
         .iter()
         .flat_map(|x: &u32| x.to_le_bytes())
         .collect();
     let textos = [
-        ("FileDescription", "Purga: sistema y tokens"),
-        ("ProductName", "Purga: sistema y tokens"),
-        ("FileVersion", "3.0"),
-        ("ProductVersion", "3.0"),
-        ("OriginalFilename", "Purga.exe"),
+        ("FileDescription", descripcion),
+        ("ProductName", descripcion),
+        ("FileVersion", numero),
+        ("ProductVersion", numero),
+        ("OriginalFilename", archivo.as_str()),
     ];
     let textos: Vec<_> = textos.iter().map(|(k, v)| bloque(k, true, &u16s(v), &[])).collect();
     let tabla = bloque("0c0a04b0", true, &[], &textos);

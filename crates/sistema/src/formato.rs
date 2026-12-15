@@ -50,11 +50,6 @@ pub fn pct(v: f32) -> String {
     }
 }
 
-/// Porcentaje entero: «37 %».
-pub fn pct_entero(v: f32) -> String {
-    format!("{:.0} %", v)
-}
-
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -93,6 +88,5 @@ mod pruebas {
     fn porcentajes() {
         assert_eq!(pct(2.54), "2,5 %");
         assert_eq!(pct(37.4), "37 %");
-        assert_eq!(pct_entero(99.6), "100 %");
     }
 }

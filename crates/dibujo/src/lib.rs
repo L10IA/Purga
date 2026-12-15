@@ -15,6 +15,8 @@
 //! ```
 #![allow(clippy::missing_safety_doc)]
 
+pub mod inicio;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ptr::null_mut;
@@ -129,10 +131,6 @@ impl Rect {
     }
     pub const fn contiene(&self, x: i32, y: i32) -> bool {
         x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
-    }
-    /// Encoge (o agranda con valores negativos) por los cuatro lados.
-    pub const fn encoger(&self, dx: i32, dy: i32) -> Self {
-        Self { x: self.x + dx, y: self.y + dy, w: self.w - 2 * dx, h: self.h - 2 * dy }
     }
     pub const fn win(&self) -> RECT {
         RECT { left: self.x, top: self.y, right: self.x + self.w, bottom: self.y + self.h }
@@ -273,9 +271,6 @@ impl Lienzo {
     /// Escala un tamaño pensado para 100 %.
     pub fn s(&self, v: f32) -> i32 {
         (v * self.escala).round() as i32
-    }
-    pub fn sf(&self, v: f32) -> f32 {
-        v * self.escala
     }
 
     /// Contexto GDI del lienzo, por si hace falta algo que no esté aquí.

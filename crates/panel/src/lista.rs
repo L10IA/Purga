@@ -135,14 +135,6 @@ impl Lista {
         self.sel.clear();
     }
 
-    /// Añade la fila `i` a la selección y la deja como ancla (para `panel::simular`).
-    pub fn seleccionar(&mut self, i: usize) -> Evento {
-        let Some(k) = self.filas.get(i).map(|f| f.clave.clone()) else { return Evento::Nada };
-        self.sel.insert(k.clone());
-        self.ancla = Some(k);
-        Evento::Seleccion
-    }
-
     fn fila_en(&self, y: i32) -> Option<usize> {
         let b = self.cuerpo();
         if y < b.y || y >= b.abajo() {
